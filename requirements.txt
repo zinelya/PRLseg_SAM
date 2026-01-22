@@ -1,0 +1,13 @@
+torch>=2.0.0
+torchvision>=0.15.0
+numpy
+matplotlib
+opencv-python
+monai
+segment-anything
+scikit-learn
+tqdm
+nibabel
+tensorboard
+comet_ml
+h5py
