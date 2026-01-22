@@ -71,15 +71,34 @@ class HDF5Dataset(Dataset):
             if flair_vol.ndim == 3:
                 depth = flair_vol.shape[-1]
                 
-                # Find slices with lesions for smart sampling
-                # lbl_vol is (H, W, D)
-                slice_weights = np.sum(lbl_vol, axis=(0, 1)) # (D,)
-                fg_indices = np.where(slice_weights > 0)[0]
+                # Smart Sampling with Class Prioritization
+                # Class 2 (PRL) is rare. Prioritize it.
                 
-                # 80% chance to pick foreground if available
-                if len(fg_indices) > 0 and np.random.rand() < 0.8:
-                    idx_z = np.random.choice(fg_indices)
+                # Check for Class 2 (PRL) presence per slice
+                # lbl_vol is (H, W, D). We want indices z where 2 is present.
+                # Max per slice allows finding value 2 quickly.
+                slice_maxes = np.max(lbl_vol, axis=(0, 1)) # (D,) matrix-wise max is expensive? 
+                # Alternative: iterate or use specific check if fast enough.
+                # Assuming labels are 0, 1, 2.
+                
+                prl_indices = np.where(slice_maxes == 2)[0]
+                lesion_indices = np.where(slice_maxes >= 1)[0] # Contains both 1 and 2
+                
+                # Sampling Logic:
+                # 50% PRL (if available)
+                # 30% Any Lesion (Non-PRL fallback)
+                # 20% Random (Background context)
+                
+                rand_val = np.random.rand()
+                
+                if len(prl_indices) > 0 and rand_val < 0.5:
+                    # Pick a PRL slice
+                    idx_z = np.random.choice(prl_indices)
+                elif len(lesion_indices) > 0 and rand_val < 0.8:
+                    # Pick any lesion slice (likely Non-PRL if we skipped PRL above)
+                    idx_z = np.random.choice(lesion_indices)
                 else:
+                    # Random slice (Context)
                     idx_z = np.random.randint(0, depth)
                 
                 # Extract Slice
